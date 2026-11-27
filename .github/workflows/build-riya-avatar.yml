@@ -2,8 +2,9 @@ name: Build RIYA 3D character
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - frontend/avatars/RIYA.glb
+    paths:
+      - frontend/avatars/riya.params.json
+      - .github/workflows/build-riya-avatar.yml
   workflow_dispatch:
 permissions:
   contents: write
