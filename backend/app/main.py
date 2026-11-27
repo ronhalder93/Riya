@@ -72,9 +72,14 @@ async def avatar_action(payload: AvatarActionRequest):
     """Interpret conversational intent into safe, supported avatar controls."""
     neutral = AvatarActionResponse()
     preferred = os.getenv("RIYA_AI_PROVIDER", "meganova").strip().lower()
-    if preferred not in {"meganova", "openrouter"}:
+    if preferred not in {"openai", "meganova", "openrouter"}:
         preferred = "meganova"
     configs = {
+        "openai": {
+            "key": os.getenv("OPENAI_API_KEY", "").strip(),
+            "base_url": None,
+            "model": os.getenv("OPENAI_MODEL", "gpt-6-luna"),
+        },
         "meganova": {
             "key": os.getenv("MEGANOVA_API_KEY", "").strip(),
             "base_url": "https://inference.meganova.ai/v1",
@@ -86,7 +91,7 @@ async def avatar_action(payload: AvatarActionRequest):
             "model": os.getenv("OPENROUTER_MODEL", "sao10k/l3.3-euryale-70b"),
         },
     }
-    provider_order = [preferred, "openrouter" if preferred == "meganova" else "meganova"]
+    provider_order = [preferred, *[name for name in ("openai", "meganova", "openrouter") if name != preferred]]
     candidates = [(name, configs[name]) for name in provider_order if configs[name]["key"]]
     if not candidates:
         return neutral
@@ -142,16 +147,14 @@ async def avatar_action(payload: AvatarActionRequest):
 
     for provider_name, config in candidates:
         try:
-            client = AsyncOpenAI(
-                api_key=config["key"],
-                base_url=config["base_url"],
-                timeout=18.0,
-                max_retries=0,
-            )
+            client_options = {"api_key": config["key"], "timeout": 18.0, "max_retries": 0}
+            if config["base_url"]:
+                client_options["base_url"] = config["base_url"]
+            client = AsyncOpenAI(**client_options)
             response = await client.chat.completions.create(
                 model=config["model"],
                 messages=[{"role": "system", "content": system}, *context],
-                max_tokens=180,
+                max_completion_tokens=180,
             )
             raw = response.choices[0].message.content or "{}"
             try:
