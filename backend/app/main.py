@@ -151,10 +151,11 @@ async def avatar_action(payload: AvatarActionRequest):
             if config["base_url"]:
                 client_options["base_url"] = config["base_url"]
             client = AsyncOpenAI(**client_options)
+            token_limit = {"max_completion_tokens": 180} if provider_name == "openai" else {"max_tokens": 180}
             response = await client.chat.completions.create(
                 model=config["model"],
                 messages=[{"role": "system", "content": system}, *context],
-                max_completion_tokens=180,
+                **token_limit,
             )
             raw = response.choices[0].message.content or "{}"
             try:
